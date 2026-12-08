@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151b">
   <title>Siren Console Demo</title>
-  <link rel="stylesheet" href="style.css?v=mobile-1">
+  <link rel="stylesheet" href="style.css?v=lights-1">
 </head>
 <body>
   <main class="console" aria-label="Siren demo control panel">
@@ -15,6 +15,12 @@
         <span class="led" aria-hidden="true"></span><span id="powerLabel">POWER OFF</span>
       </button>
     </header>
+
+    <button id="lightsBtn" class="lightbar" type="button" aria-pressed="false" disabled>
+      <span class="light light-red" aria-hidden="true"></span>
+      <span class="light light-blue" aria-hidden="true"></span>
+      <span id="lightsLabel" class="lightbar-label">LIGHTS OFF</span>
+    </button>
 
     <div class="tone-grid" role="group" aria-label="Select siren preset">
       <button class="tone selected" type="button" data-index="0" aria-pressed="true">PRESET 01</button>
@@ -36,6 +42,6 @@
     </div>
     <p id="displayStatus" class="status" role="status">POWER OFF</p>
   </main>
-  <script src="app.js?v=mobile-1"></script>
+  <script src="app.js?v=lights-1"></script>
 </body>
 </html>

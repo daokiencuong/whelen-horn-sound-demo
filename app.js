@@ -15,6 +15,8 @@
   const tones = [...document.querySelectorAll('.tone')];
   const powerBtn = document.getElementById('powerBtn');
   const powerLabel = document.getElementById('powerLabel');
+  const lightsBtn = document.getElementById('lightsBtn');
+  const lightsLabel = document.getElementById('lightsLabel');
   const sirenBtn = document.getElementById('sirenBtn');
   const sirenLabel = document.getElementById('sirenLabel');
   const manualBtn = document.getElementById('manualBtn');
@@ -25,6 +27,7 @@
   const consolePanel = document.querySelector('.console');
   let selected = 0;
   let powered = false;
+  let lightsOn = false;
   let sirenOn = false;
   let manualHeld = false;
   let hornHeld = false;
@@ -54,6 +57,10 @@
     });
     powerBtn.setAttribute('aria-pressed', String(powered));
     powerLabel.textContent = powered ? 'POWER ON' : 'POWER OFF';
+    lightsBtn.disabled = !powered;
+    lightsBtn.setAttribute('aria-pressed', String(lightsOn));
+    lightsLabel.textContent = lightsOn ? 'LIGHTS ON' : 'LIGHTS OFF';
+    consolePanel.classList.toggle('lights-on', lightsOn);
     sirenBtn.setAttribute('aria-pressed', String(sirenOn));
     sirenLabel.textContent = sirenOn ? 'STOP SIREN' : 'START SIREN';
     sirenBtn.classList.toggle('active', sirenOn);
@@ -136,16 +143,23 @@
   powerBtn.addEventListener('click', () => {
     powered = !powered;
     if (!powered) {
+      lightsOn = false;
       sirenOn = false;
       manualHeld = false;
       hornHeld = false;
       manualControl.cancel();
       hornControl.cancel();
     } else {
+      lightsOn = true;
       audio.load();
       hornAudio.load();
     }
     syncAudio();
+  });
+  lightsBtn.addEventListener('click', () => {
+    if (!powered) return;
+    lightsOn = !lightsOn;
+    render();
   });
   tones.forEach(button => button.addEventListener('click', () => {
     selected = Number(button.dataset.index);

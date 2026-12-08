@@ -9,10 +9,12 @@ test('quick HORN and MANUAL taps play audibly without lowering the preset', asyn
       this.listeners = {};
       this.dataset = {};
       this.value = '35';
-      this.classList = { toggle() {} };
+      this.classes = new Set();
+      this.classList = { toggle: (name, on) => on ? this.classes.add(name) : this.classes.delete(name) };
+      this.attributes = {};
     }
     addEventListener(name, listener) { this.listeners[name] = listener; }
-    setAttribute() {}
+    setAttribute(name, value) { this.attributes[name] = value; }
     fire(name) { this.listeners[name]?.({ pointerId: 1, preventDefault() {} }); }
   }
   class Audio {
@@ -32,7 +34,7 @@ test('quick HORN and MANUAL taps play audibly without lowering the preset', asyn
     addEventListener() {}
   }
   const ids = Object.fromEntries(
-    ['powerBtn', 'powerLabel', 'sirenBtn', 'sirenLabel', 'manualBtn', 'hornBtn', 'volume', 'volumeValue', 'displayStatus']
+    ['powerBtn', 'powerLabel', 'lightsBtn', 'lightsLabel', 'sirenBtn', 'sirenLabel', 'manualBtn', 'hornBtn', 'volume', 'volumeValue', 'displayStatus']
       .map(id => [id, new Element()])
   );
   const tones = Array.from({ length: 3 }, (_, index) => {
@@ -51,11 +53,20 @@ test('quick HORN and MANUAL taps play audibly without lowering the preset', asyn
   });
 
   ids.powerBtn.fire('click');
+  assert.equal(ids.lightsLabel.textContent, 'LIGHTS ON');
+  assert.equal(ids.lightsBtn.attributes['aria-pressed'], 'true');
+  assert.equal(panel.classes.has('lights-on'), true);
+  ids.lightsBtn.fire('click');
+  assert.equal(ids.lightsLabel.textContent, 'LIGHTS OFF');
+  ids.lightsBtn.fire('click');
   ids.sirenBtn.fire('click');
   const [preset, horn] = Audio.instances;
   assert.match(horn.src, /157869_2859370-lq-bright[.]mp3$/);
   const presetVolume = preset.volume;
   assert.equal(preset.paused, false);
+  ids.lightsBtn.fire('click');
+  assert.equal(preset.paused, false);
+  ids.lightsBtn.fire('click');
 
   horn.deferPlay = true;
   ids.hornBtn.fire('pointerdown');
@@ -89,4 +100,8 @@ test('quick HORN and MANUAL taps play audibly without lowering the preset', asyn
   await new Promise(resolve => setTimeout(resolve, 260));
   assert.equal(preset.paused, true);
   assert.equal(ids.displayStatus.textContent, 'READY');
+  ids.powerBtn.fire('click');
+  assert.equal(ids.lightsLabel.textContent, 'LIGHTS OFF');
+  assert.equal(ids.lightsBtn.disabled, true);
+  assert.equal(panel.classes.has('lights-on'), false);
 });
