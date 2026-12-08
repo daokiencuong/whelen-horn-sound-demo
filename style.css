@@ -2,19 +2,19 @@
 *{box-sizing:border-box}
 body{min-height:100vh;margin:0;display:grid;place-items:center;background:radial-gradient(circle at center,#25313b,#10151b 68%);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:18px}
 button,input{font:inherit}
-button{cursor:pointer}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .console{width:min(100%,560px);padding:22px;background:linear-gradient(145deg,#222c35,#171e25);border:1px solid #4a5862;border-radius:12px;box-shadow:0 24px 65px #0009}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
 h1{margin:0;font-size:19px;letter-spacing:1.5px;white-space:nowrap}
 h1 span{color:var(--amber)}
-.power-button{display:flex;align-items:center;gap:9px;padding:10px 13px;background:#2a3540;border:1px solid #5a6871;border-radius:6px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.7px;white-space:nowrap}
+.power-button{display:flex;align-items:center;gap:9px;min-height:44px;padding:10px 13px;background:#2a3540;border:1px solid #5a6871;border-radius:6px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.7px;white-space:nowrap;touch-action:manipulation}
 .power-button:hover{border-color:#aab6bd}
 .led{width:8px;height:8px;border-radius:50%;background:#58636b}
 .powered .power-button{color:var(--amber);border-color:#b48748}
 .powered .led{background:var(--amber);box-shadow:0 0 10px var(--amber)}
 .tone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.tone{min-height:66px;padding:8px 4px;border:1px solid #55636d;border-radius:6px;background:linear-gradient(#34414b,#27333d);color:var(--text);font-size:12px;font-weight:700;letter-spacing:.3px}
+.tone{min-height:66px;padding:8px 4px;border:1px solid #55636d;border-radius:6px;background:linear-gradient(#34414b,#27333d);color:var(--text);font-size:12px;font-weight:700;letter-spacing:.3px;touch-action:manipulation}
 .tone:hover{border-color:#a1abb1}
 .tone.selected{border-color:var(--amber);color:#ffd397;background:linear-gradient(#4a4032,#35332e);box-shadow:inset 0 0 0 1px #efb45033}
 .tone small{display:block;margin-top:4px;color:var(--amber);font-size:8px;letter-spacing:1px}
@@ -23,7 +23,7 @@ h1 span{color:var(--amber)}
 .siren-button.active{background:linear-gradient(#aa3933,#7e2728)}
 .siren-button:hover:not(:disabled){filter:brightness(1.1)}
 .momentary-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
-.momentary-button{height:59px;border:1px solid #61707a;border-radius:6px;background:linear-gradient(#3c4a55,#2b3741);color:#eef2f3;font-size:15px;font-weight:800;letter-spacing:.8px;touch-action:none}
+.momentary-button{height:64px;border:1px solid #61707a;border-radius:6px;background:linear-gradient(#3c4a55,#2b3741);color:#eef2f3;font-size:15px;font-weight:800;letter-spacing:.8px;touch-action:none;user-select:none;-webkit-user-select:none}
 .momentary-button small{display:block;margin-top:3px;color:#9eabb2;font-size:9px;letter-spacing:.5px}
 .momentary-button:hover:not(:disabled),.momentary-button.active{border-color:var(--amber);color:#ffd397}
 .horn-button{border-color:#a1743f}
@@ -31,7 +31,7 @@ h1 span{color:var(--amber)}
 .volume-box{margin-top:21px}
 .volume-box label{display:flex;justify-content:space-between;color:#bec8cd;font-size:11px;font-weight:700;letter-spacing:.8px}
 .volume-box output{color:var(--amber)}
-.volume-box input{width:100%;margin:13px 0 0;accent-color:var(--amber);cursor:pointer}
+.volume-box input{width:100%;height:30px;margin:7px 0 0;accent-color:var(--amber);cursor:pointer}
 .status{margin:16px 0 0;padding-top:13px;border-top:1px solid var(--line);color:#9aabb1;font-size:10px;font-weight:700;letter-spacing:1.2px;text-align:center}
 .playing .status{color:var(--amber)}
-@media(max-width:480px){body{padding:10px}.console{padding:16px}.topbar{margin-bottom:16px}h1{font-size:15px}.power-button{padding:9px;font-size:10px}.tone{min-height:54px}.siren-button{height:58px}}
+@media(max-width:480px){body{padding:10px}.console{padding:16px}.topbar{margin-bottom:16px}h1{font-size:15px}.power-button{padding:9px;font-size:10px}.tone{min-height:58px}.siren-button{height:62px}}

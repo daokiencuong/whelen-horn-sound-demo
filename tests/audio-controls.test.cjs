@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
-test('HORN plays over a preset without lowering it', () => {
+test('quick HORN and MANUAL taps play audibly without lowering the preset', async () => {
   class Element {
     constructor() {
       this.listeners = {};
@@ -13,7 +13,6 @@ test('HORN plays over a preset without lowering it', () => {
     }
     addEventListener(name, listener) { this.listeners[name] = listener; }
     setAttribute() {}
-    setPointerCapture() {}
     fire(name) { this.listeners[name]?.({ pointerId: 1, preventDefault() {} }); }
   }
   class Audio {
@@ -23,8 +22,13 @@ test('HORN plays over a preset without lowering it', () => {
       this.paused = true;
       Audio.instances.push(this);
     }
-    play() { this.paused = false; return Promise.resolve(); }
+    play() {
+      this.paused = false;
+      if (this.deferPlay) return new Promise(resolve => { this.resolvePlay = resolve; });
+      return Promise.resolve();
+    }
     pause() { this.paused = true; }
+    load() {}
     addEventListener() {}
   }
   const ids = Object.fromEntries(
@@ -43,28 +47,46 @@ test('HORN plays over a preset without lowering it', () => {
     querySelector() { return panel; }
   };
   vm.runInNewContext(readFileSync('app.js', 'utf8'), {
-    Audio, document, window: { addEventListener() {} }
+    Audio, document, window: { addEventListener() {} }, setTimeout, clearTimeout
   });
 
   ids.powerBtn.fire('click');
   ids.sirenBtn.fire('click');
   const [preset, horn] = Audio.instances;
-  assert.match(horn.src, /157869_2859370-lq-bright[.]wav$/);
+  assert.match(horn.src, /157869_2859370-lq-bright[.]mp3$/);
   const presetVolume = preset.volume;
   assert.equal(preset.paused, false);
 
+  horn.deferPlay = true;
   ids.hornBtn.fire('pointerdown');
   assert.equal(preset.paused, false);
   assert.equal(preset.volume, presetVolume);
   assert.equal(horn.paused, false);
   assert.ok(horn.volume > preset.volume);
+  assert.equal(ids.displayStatus.textContent, 'LOADING HORN...');
 
   ids.hornBtn.fire('pointerup');
   assert.equal(preset.paused, false);
   assert.equal(preset.volume, presetVolume);
+  assert.equal(horn.paused, false);
+  horn.resolvePlay();
+  await Promise.resolve();
+  assert.equal(ids.displayStatus.textContent, 'SIREN + HORN PLAYING');
+  await new Promise(resolve => setTimeout(resolve, 260));
   assert.equal(horn.paused, true);
+  assert.equal(ids.displayStatus.textContent, 'SIREN PLAYING');
 
   tones[2].fire('click');
-  assert.match(preset.src, /157868_2859370-lq-bright[.]wav$/);
+  assert.match(preset.src, /157868_2859370-lq-bright[.]mp3$/);
   assert.equal(preset.volume, presetVolume);
+
+  ids.sirenBtn.fire('click');
+  preset.deferPlay = true;
+  ids.manualBtn.fire('pointerdown');
+  ids.manualBtn.fire('pointerup');
+  assert.equal(preset.paused, false);
+  preset.resolvePlay();
+  await new Promise(resolve => setTimeout(resolve, 260));
+  assert.equal(preset.paused, true);
+  assert.equal(ids.displayStatus.textContent, 'READY');
 });

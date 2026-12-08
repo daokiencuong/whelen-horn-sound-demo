@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import decodeMp3 from '@audio/decode-mp3';
-import encodeWav from '@audio/encode-wav';
+import encodeMp3 from '@audio/encode-mp3';
 import parametricEq from '@audio/eq-parametric';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -43,10 +43,16 @@ for (const source of sources) {
     for (let i = 0; i < channel.length; i++) channel[i] *= scale;
   }
 
-  const encoder = await encodeWav({ sampleRate, bitDepth: 16 });
-  encoder.encode(channels);
-  const output = join(outputDir, basename(source, '.mp3') + '-bright.wav');
-  await writeFile(output, encoder.flush());
+  const encoder = await encodeMp3({ sampleRate, channels: channels.length, bitrate: 128 });
+  const chunks = [];
+  for (let start = 0; start < channels[0].length; start += 16384) {
+    chunks.push(Buffer.from(encoder.encode(channels.map(channel => channel.subarray(start, start + 16384)))));
+  }
+  chunks.push(Buffer.from(encoder.flush()));
+  const encoded = Buffer.concat(chunks);
+  Buffer.from(encoder.head()).copy(encoded, 0);
+  const output = join(outputDir, basename(source, '.mp3') + '-bright.mp3');
+  await writeFile(output, encoded);
   encoder.free();
   console.log(basename(output) + ': ' + (channels[0].length / sampleRate).toFixed(1) + 's, ' + channels.length + ' channel(s), peak ' + peak.toFixed(3) + ' -> ' + (peak * scale).toFixed(3));
 }

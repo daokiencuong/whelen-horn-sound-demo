@@ -1,11 +1,12 @@
 (() => {
   const presetFiles = [
-    '157866_2859370-lq-bright.wav',
-    '157867_2859370-lq-bright.wav',
-    '157868_2859370-lq-bright.wav'
+    '157866_2859370-lq-bright.mp3',
+    '157867_2859370-lq-bright.mp3',
+    '157868_2859370-lq-bright.mp3'
   ];
-  const hornFile = '157869_2859370-lq-bright.wav';
+  const hornFile = '157869_2859370-lq-bright.mp3';
   const audio = new Audio();
+  audio.src = 'sound/processed/' + presetFiles[0];
   audio.loop = true;
   audio.preload = 'auto';
   const hornAudio = new Audio('sound/processed/' + hornFile);
@@ -27,11 +28,15 @@
   let sirenOn = false;
   let manualHeld = false;
   let hornHeld = false;
-  let activeFile = '';
+  let activeFile = presetFiles[0];
   let playToken = 0;
   let hornPlayToken = 0;
   let mainError = false;
   let hornError = false;
+  let mainLoading = false;
+  let hornLoading = false;
+  let manualControl;
+  let hornControl;
 
   function updateVolumes() {
     const level = Number(volume.value) / 100;
@@ -55,49 +60,73 @@
     manualBtn.classList.toggle('active', manualHeld);
     hornBtn.classList.toggle('active', hornHeld);
     consolePanel.classList.toggle('powered', powered);
-    consolePanel.classList.toggle('playing', powered && ((hornHeld && !hornError) || ((manualHeld || sirenOn) && !mainError)));
+    consolePanel.classList.toggle('playing', powered && ((hornHeld && !hornError && !hornLoading) || ((manualHeld || sirenOn) && !mainError && !mainLoading)));
     sirenBtn.disabled = !powered;
     manualBtn.disabled = !powered;
     hornBtn.disabled = !powered;
-    displayStatus.textContent = (mainError || hornError) ? 'AUDIO LOAD FAILED' : !powered ? 'POWER OFF' : hornHeld && manualHeld ? 'MANUAL + HORN PLAYING' : hornHeld && sirenOn ? 'SIREN + HORN PLAYING' : hornHeld ? 'HORN PLAYING' : manualHeld ? 'MANUAL PLAYING' : sirenOn ? 'SIREN PLAYING' : 'READY';
+    displayStatus.textContent = (mainError || hornError) ? 'AUDIO LOAD FAILED' : !powered ? 'POWER OFF' : hornLoading ? 'LOADING HORN...' : mainLoading ? 'LOADING PRESET...' : hornHeld && manualHeld ? 'MANUAL + HORN PLAYING' : hornHeld && sirenOn ? 'SIREN + HORN PLAYING' : hornHeld ? 'HORN PLAYING' : manualHeld ? 'MANUAL PLAYING' : sirenOn ? 'SIREN PLAYING' : 'READY';
   }
 
   function syncAudio() {
     const shouldPlay = powered && (manualHeld || sirenOn);
     const file = presetFiles[selected];
-    const token = ++playToken;
-    if (!shouldPlay) {
-      audio.pause();
-      audio.currentTime = 0;
-      activeFile = '';
-      mainError = false;
-    } else if (activeFile !== file) {
+    if (activeFile !== file) {
+      ++playToken;
       audio.pause();
       audio.src = 'sound/processed/' + file;
       audio.currentTime = 0;
       activeFile = file;
+      audio.load();
+    }
+    if (!shouldPlay) {
+      ++playToken;
+      audio.pause();
+      audio.currentTime = 0;
+      mainError = false;
+      mainLoading = false;
     }
     updateVolumes();
     if (shouldPlay && audio.paused) {
+      const token = ++playToken;
       mainError = false;
-      audio.play().catch(() => {
+      mainLoading = true;
+      audio.play().then(() => {
         if (token !== playToken) return;
+        mainLoading = false;
+        if (manualHeld) manualControl?.markPlaying();
+        render();
+      }).catch(() => {
+        if (token !== playToken) return;
+        mainLoading = false;
         mainError = true;
+        manualControl?.cancel();
+        manualHeld = false;
         render();
       });
     }
 
-    const hornToken = ++hornPlayToken;
     if (!powered || !hornHeld) {
+      ++hornPlayToken;
       hornAudio.pause();
       hornAudio.currentTime = 0;
       hornError = false;
+      hornLoading = false;
     } else if (hornAudio.paused) {
+      const hornToken = ++hornPlayToken;
       hornAudio.currentTime = 0;
       hornError = false;
-      hornAudio.play().catch(() => {
+      hornLoading = true;
+      hornAudio.play().then(() => {
         if (hornToken !== hornPlayToken) return;
+        hornLoading = false;
+        hornControl?.markPlaying();
+        render();
+      }).catch(() => {
+        if (hornToken !== hornPlayToken) return;
+        hornLoading = false;
         hornError = true;
+        hornControl?.cancel();
+        hornHeld = false;
         render();
       });
     }
@@ -110,6 +139,11 @@
       sirenOn = false;
       manualHeld = false;
       hornHeld = false;
+      manualControl.cancel();
+      hornControl.cancel();
+    } else {
+      audio.load();
+      hornAudio.load();
     }
     syncAudio();
   });
@@ -123,32 +157,84 @@
     syncAudio();
   });
   function bindHold(button, key) {
+    const player = key === 'manual' ? audio : hornAudio;
+    const minBurstMs = 220;
+    let pressed = false;
+    let releasePending = false;
+    let startedAt = 0;
+    let releaseTimer;
+    let lastPointerAt = 0;
     const setHeld = value => {
       if (!powered || (key === 'manual' ? manualHeld : hornHeld) === value) return;
       if (key === 'manual') manualHeld = value;
       else hornHeld = value;
-      if (value && key === 'manual') activeFile = '';
+      if (value && key === 'manual') {
+        audio.currentTime = 0;
+        if (!audio.paused) startedAt = Date.now();
+      }
       syncAudio();
+    };
+    const cancel = () => {
+      clearTimeout(releaseTimer);
+      pressed = false;
+      releasePending = false;
+      startedAt = 0;
+    };
+    const finish = () => {
+      cancel();
+      setHeld(false);
+    };
+    const markPlaying = () => {
+      if (!(key === 'manual' ? manualHeld : hornHeld)) return;
+      if (!startedAt) startedAt = Date.now();
+      if (releasePending) requestRelease();
+    };
+    const requestRelease = () => {
+      if (!pressed && !releasePending) return;
+      pressed = false;
+      releasePending = true;
+      clearTimeout(releaseTimer);
+      if (!startedAt) {
+        // Wait for play() to resolve so a quick tap still produces an audible burst.
+        releaseTimer = setTimeout(finish, 12000);
+        return;
+      }
+      releaseTimer = setTimeout(finish, Math.max(0, minBurstMs - (Date.now() - startedAt)));
+    };
+    const press = () => {
+      if (!powered || pressed || releasePending) return;
+      clearTimeout(releaseTimer);
+      pressed = true;
+      startedAt = 0;
+      setHeld(true);
     };
     button.addEventListener('pointerdown', event => {
       if (button.disabled) return;
       event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      setHeld(true);
+      lastPointerAt = Date.now();
+      press();
+      try { button.setPointerCapture?.(event.pointerId); } catch {}
     });
-    button.addEventListener('pointerup', () => setHeld(false));
-    button.addEventListener('pointercancel', () => setHeld(false));
-    button.addEventListener('lostpointercapture', () => setHeld(false));
+    button.addEventListener('pointerup', requestRelease);
+    button.addEventListener('pointercancel', finish);
+    button.addEventListener('lostpointercapture', () => { if (pressed) finish(); });
+    button.addEventListener('click', () => {
+      if (Date.now() - lastPointerAt < 1200) return;
+      press();
+      requestRelease();
+    });
+    button.addEventListener('contextmenu', event => event.preventDefault());
     button.addEventListener('keydown', event => {
-      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); setHeld(true); }
+      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); lastPointerAt = Date.now(); press(); }
     });
     button.addEventListener('keyup', event => {
-      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); setHeld(false); }
+      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); requestRelease(); }
     });
-    button.addEventListener('blur', () => setHeld(false));
+    button.addEventListener('blur', () => { if (pressed) finish(); });
+    return { cancel, markPlaying };
   }
-  bindHold(manualBtn, 'manual');
-  bindHold(hornBtn, 'horn');
+  manualControl = bindHold(manualBtn, 'manual');
+  hornControl = bindHold(hornBtn, 'horn');
   volume.addEventListener('input', () => {
     volumeValue.textContent = volume.value + '%';
     updateVolumes();
@@ -157,15 +243,19 @@
     if (!manualHeld && !hornHeld) return;
     manualHeld = false;
     hornHeld = false;
+    manualControl.cancel();
+    hornControl.cancel();
     syncAudio();
   });
   audio.addEventListener('error', () => {
     if (!powered || !(sirenOn || manualHeld)) return;
+    mainLoading = false;
     mainError = true;
     render();
   });
   hornAudio.addEventListener('error', () => {
     if (!powered || !hornHeld) return;
+    hornLoading = false;
     hornError = true;
     render();
   });
