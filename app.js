@@ -1,77 +1,173 @@
 (() => {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const modes = [...document.querySelectorAll('.mode')];
+  const presetFiles = [
+    '157866_2859370-lq-bright.wav',
+    '157867_2859370-lq-bright.wav',
+    '157868_2859370-lq-bright.wav'
+  ];
+  const hornFile = '157869_2859370-lq-bright.wav';
+  const audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'auto';
+  const hornAudio = new Audio('sound/processed/' + hornFile);
+  hornAudio.loop = true;
+  hornAudio.preload = 'auto';
+  const tones = [...document.querySelectorAll('.tone')];
+  const powerBtn = document.getElementById('powerBtn');
+  const powerLabel = document.getElementById('powerLabel');
   const sirenBtn = document.getElementById('sirenBtn');
+  const sirenLabel = document.getElementById('sirenLabel');
+  const manualBtn = document.getElementById('manualBtn');
   const hornBtn = document.getElementById('hornBtn');
   const volume = document.getElementById('volume');
   const volumeValue = document.getElementById('volumeValue');
-  const displayMode = document.getElementById('displayMode');
   const displayStatus = document.getElementById('displayStatus');
-  let mode = 'wail', running = false, oscillator, gain, timer;
-  const labels = {wail:'WAIL',yelp:'YELP',piercer:'PIERCER',hilo:'HI-LO',manual:'MANUAL'};
+  const consolePanel = document.querySelector('.console');
+  let selected = 0;
+  let powered = false;
+  let sirenOn = false;
+  let manualHeld = false;
+  let hornHeld = false;
+  let activeFile = '';
+  let playToken = 0;
+  let hornPlayToken = 0;
+  let mainError = false;
+  let hornError = false;
 
-  // These are synthesized approximations. For authentic audio, replace with licensed recordings.
-  function tone(freq, duration, level = 0.2, wave = 'square') {
-    if (ctx.state === 'suspended') ctx.resume();
-    const osc = ctx.createOscillator(), amp = ctx.createGain();
-    osc.type = wave; osc.frequency.value = freq;
-    const peak = Number(volume.value) / 100 * level;
-    amp.gain.setValueAtTime(0, ctx.currentTime);
-    amp.gain.linearRampToValueAtTime(peak, ctx.currentTime + .012);
-    amp.gain.setValueAtTime(peak, ctx.currentTime + Math.max(.02, duration - .035));
-    amp.gain.linearRampToValueAtTime(0, ctx.currentTime + duration);
-    osc.connect(amp); amp.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + duration + .01);
+  function updateVolumes() {
+    const level = Number(volume.value) / 100;
+    // HORN is about 4 dB louder than the three selectable presets.
+    // Keep the selected preset at the same level when HORN is held.
+    audio.volume = level * 0.62;
+    hornAudio.volume = level;
   }
-  function start() {
-    if (running) return;
-    if (ctx.state === 'suspended') ctx.resume();
-    running = true; oscillator = ctx.createOscillator(); gain = ctx.createGain();
-    oscillator.type = 'sawtooth'; gain.gain.value = 0;
-    oscillator.connect(gain); gain.connect(ctx.destination); oscillator.start(); updateSound();
-    sirenBtn.classList.add('active'); sirenBtn.querySelector('strong').textContent = 'TẮT CÒI';
-    sirenBtn.querySelector('.button-icon').textContent = '■';
-    document.getElementById('powerLight').parentElement.classList.add('on');
-    document.getElementById('powerText').textContent = 'ACTIVE'; displayStatus.textContent = 'ĐANG PHÁT';
+
+  function render() {
+    tones.forEach((button, index) => {
+      const isSelected = index === selected;
+      button.classList.toggle('selected', isSelected);
+      button.setAttribute('aria-pressed', String(isSelected));
+    });
+    powerBtn.setAttribute('aria-pressed', String(powered));
+    powerLabel.textContent = powered ? 'POWER ON' : 'POWER OFF';
+    sirenBtn.setAttribute('aria-pressed', String(sirenOn));
+    sirenLabel.textContent = sirenOn ? 'STOP SIREN' : 'START SIREN';
+    sirenBtn.classList.toggle('active', sirenOn);
+    manualBtn.classList.toggle('active', manualHeld);
+    hornBtn.classList.toggle('active', hornHeld);
+    consolePanel.classList.toggle('powered', powered);
+    consolePanel.classList.toggle('playing', powered && ((hornHeld && !hornError) || ((manualHeld || sirenOn) && !mainError)));
+    sirenBtn.disabled = !powered;
+    manualBtn.disabled = !powered;
+    hornBtn.disabled = !powered;
+    displayStatus.textContent = (mainError || hornError) ? 'AUDIO LOAD FAILED' : !powered ? 'POWER OFF' : hornHeld && manualHeld ? 'MANUAL + HORN PLAYING' : hornHeld && sirenOn ? 'SIREN + HORN PLAYING' : hornHeld ? 'HORN PLAYING' : manualHeld ? 'MANUAL PLAYING' : sirenOn ? 'SIREN PLAYING' : 'READY';
   }
-  function stop() {
-    running = false; clearInterval(timer); timer = null;
-    if (gain) gain.gain.setTargetAtTime(0, ctx.currentTime, .04);
-    if (oscillator) { const old = oscillator; oscillator = null; setTimeout(() => { try { old.stop(); } catch {} }, 180); }
-    sirenBtn.classList.remove('active'); sirenBtn.querySelector('strong').textContent = 'BẬT CÒI';
-    sirenBtn.querySelector('.button-icon').textContent = '▶'; hornBtn.classList.remove('active');
-    document.getElementById('powerLight').parentElement.classList.remove('on');
-    document.getElementById('powerText').textContent = 'STANDBY'; displayStatus.textContent = 'SẴN SÀNG';
+
+  function syncAudio() {
+    const shouldPlay = powered && (manualHeld || sirenOn);
+    const file = presetFiles[selected];
+    const token = ++playToken;
+    if (!shouldPlay) {
+      audio.pause();
+      audio.currentTime = 0;
+      activeFile = '';
+      mainError = false;
+    } else if (activeFile !== file) {
+      audio.pause();
+      audio.src = 'sound/processed/' + file;
+      audio.currentTime = 0;
+      activeFile = file;
+    }
+    updateVolumes();
+    if (shouldPlay && audio.paused) {
+      mainError = false;
+      audio.play().catch(() => {
+        if (token !== playToken) return;
+        mainError = true;
+        render();
+      });
+    }
+
+    const hornToken = ++hornPlayToken;
+    if (!powered || !hornHeld) {
+      hornAudio.pause();
+      hornAudio.currentTime = 0;
+      hornError = false;
+    } else if (hornAudio.paused) {
+      hornAudio.currentTime = 0;
+      hornError = false;
+      hornAudio.play().catch(() => {
+        if (hornToken !== hornPlayToken) return;
+        hornError = true;
+        render();
+      });
+    }
+    render();
   }
-  function updateSound() {
-    if (!running || !oscillator) return;
-    clearInterval(timer); const now = ctx.currentTime;
-    gain.gain.setTargetAtTime(Number(volume.value)/100 * .14, now, .05);
-    if (mode === 'wail') {
-      const cycle = () => { const t=ctx.currentTime; oscillator.frequency.cancelScheduledValues(t); oscillator.frequency.setValueAtTime(520,t); oscillator.frequency.linearRampToValueAtTime(1150,t+2); oscillator.frequency.linearRampToValueAtTime(520,t+4); };
-      cycle(); timer = setInterval(cycle,4000);
-    } else if (mode === 'yelp') {
-      const cycle = () => { const t=ctx.currentTime; oscillator.frequency.cancelScheduledValues(t); oscillator.frequency.setValueAtTime(560,t); oscillator.frequency.linearRampToValueAtTime(1250,t+.24); oscillator.frequency.linearRampToValueAtTime(560,t+.48); };
-      cycle(); timer = setInterval(cycle,480);
-    } else if (mode === 'piercer') {
-      oscillator.frequency.setValueAtTime(1120,now);
-      timer = setInterval(() => { if (!running) return; const t=ctx.currentTime; gain.gain.setTargetAtTime(Number(volume.value)/100*.18,t,.005); setTimeout(()=>{if(running)gain.gain.setTargetAtTime(Number(volume.value)/100*.035,ctx.currentTime,.005)},70); },170);
-    } else if (mode === 'hilo') {
-      const cycle = () => { const t=ctx.currentTime; oscillator.frequency.cancelScheduledValues(t); oscillator.frequency.setValueAtTime(650,t); oscillator.frequency.setValueAtTime(500,t+.5); };
-      cycle(); timer = setInterval(cycle,1000);
-    } else { oscillator.frequency.setTargetAtTime(780,now,.03); }
-  }
-  modes.forEach(button => button.addEventListener('click', () => {
-    modes.forEach(item => item.classList.toggle('selected', item === button));
-    mode = button.dataset.mode; displayMode.textContent = labels[mode]; if (running) updateSound();
-  }));
-  sirenBtn.addEventListener('click', () => running ? stop() : start());
-  // Horn is a short double-pulse, not a latch. Pointer hold doesn't extend the sound.
-  let hornLock = false;
-  hornBtn.addEventListener('pointerdown', event => {
-    event.preventDefault(); if (hornLock) return; hornLock = true;
-    hornBtn.classList.add('active'); tone(520, .17, .28, 'square');
-    setTimeout(() => tone(520, .17, .28, 'square'), 240);
-    setTimeout(() => { hornLock = false; hornBtn.classList.remove('active'); }, 520);
+
+  powerBtn.addEventListener('click', () => {
+    powered = !powered;
+    if (!powered) {
+      sirenOn = false;
+      manualHeld = false;
+      hornHeld = false;
+    }
+    syncAudio();
   });
-  volume.addEventListener('input', () => { volumeValue.textContent = `${volume.value}%`; if (running) updateSound(); });
+  tones.forEach(button => button.addEventListener('click', () => {
+    selected = Number(button.dataset.index);
+    syncAudio();
+  }));
+  sirenBtn.addEventListener('click', () => {
+    if (!powered) return;
+    sirenOn = !sirenOn;
+    syncAudio();
+  });
+  function bindHold(button, key) {
+    const setHeld = value => {
+      if (!powered || (key === 'manual' ? manualHeld : hornHeld) === value) return;
+      if (key === 'manual') manualHeld = value;
+      else hornHeld = value;
+      if (value && key === 'manual') activeFile = '';
+      syncAudio();
+    };
+    button.addEventListener('pointerdown', event => {
+      if (button.disabled) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      setHeld(true);
+    });
+    button.addEventListener('pointerup', () => setHeld(false));
+    button.addEventListener('pointercancel', () => setHeld(false));
+    button.addEventListener('lostpointercapture', () => setHeld(false));
+    button.addEventListener('keydown', event => {
+      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); setHeld(true); }
+    });
+    button.addEventListener('keyup', event => {
+      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); setHeld(false); }
+    });
+    button.addEventListener('blur', () => setHeld(false));
+  }
+  bindHold(manualBtn, 'manual');
+  bindHold(hornBtn, 'horn');
+  volume.addEventListener('input', () => {
+    volumeValue.textContent = volume.value + '%';
+    updateVolumes();
+  });
+  window.addEventListener('blur', () => {
+    if (!manualHeld && !hornHeld) return;
+    manualHeld = false;
+    hornHeld = false;
+    syncAudio();
+  });
+  audio.addEventListener('error', () => {
+    if (!powered || !(sirenOn || manualHeld)) return;
+    mainError = true;
+    render();
+  });
+  hornAudio.addEventListener('error', () => {
+    if (!powered || !hornHeld) return;
+    hornError = true;
+    render();
+  });
+  render();
 })();

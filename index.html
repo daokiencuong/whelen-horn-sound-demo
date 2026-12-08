@@ -1,36 +1,40 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#11151a">
-  <title>SignalTone — Siren Demo</title>
+  <meta name="theme-color" content="#10151b">
+  <title>Siren Console Demo</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app">
+  <main class="console" aria-label="Siren demo control panel">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">ST</span><div><strong>SIGNAL<span>TONE</span></strong><small>DEMO AUDIO CONSOLE</small></div></div>
-      <span class="demo-badge"><i></i> BẢN MÔ PHỎNG</span>
+      <h1>SIREN <span>CONSOLE</span></h1>
+      <button id="powerBtn" class="power-button" type="button" aria-pressed="false">
+        <span class="led" aria-hidden="true"></span><span id="powerLabel">POWER OFF</span>
+      </button>
     </header>
 
-    <section class="panel" aria-label="Bảng điều khiển âm thanh mô phỏng">
-      <div class="panel-heading"><div><p class="eyebrow">ELECTRONIC SIREN · SERIES 12</p><h1>Âm thanh cảnh báo</h1></div><div class="power"><span id="powerLight"></span><span id="powerText">STANDBY</span></div></div>
-      <div class="display"><div><span class="display-label">ÂM THANH ĐANG CHỌN</span><strong id="displayMode">WAIL</strong></div><div class="display-right"><span class="wave-icon">∿∿∿</span><span id="displayStatus">SẴN SÀNG</span></div></div>
-      <div class="controls">
-        <div class="mode-area"><div class="section-label">CHỌN CHẾ ĐỘ</div><div class="mode-grid" role="group" aria-label="Chọn âm thanh">
-          <button class="mode selected" data-mode="wail"><span class="mode-symbol">↗</span><strong>WAIL</strong><small>Quét chậm</small></button>
-          <button class="mode" data-mode="yelp"><span class="mode-symbol">ϟ</span><strong>YELP</strong><small>Quét nhanh</small></button>
-          <button class="mode" data-mode="piercer"><span class="mode-symbol">⌁</span><strong>PIERCER</strong><small>Xung nhanh</small></button>
-          <button class="mode" data-mode="hilo"><span class="mode-symbol">↕</span><strong>HI-LO</strong><small>Hai tông luân phiên</small></button>
-          <button class="mode" data-mode="manual"><span class="mode-symbol">≈</span><strong>MANUAL</strong><small>Nhấn giữ</small></button>
-        </div></div>
-        <aside class="side-controls"><div class="section-label">ĐIỀU KHIỂN</div><button id="sirenBtn" class="siren-button"><span class="button-icon">▶</span><span><strong>BẬT CÒI</strong><small>NHẤN ĐỂ PHÁT</small></span></button><button id="hornBtn" class="horn-button"><span>HORN</span><small>NHẤN GIỮ</small></button><label class="volume-label" for="volume">ÂM LƯỢNG <output id="volumeValue">35%</output></label><input id="volume" type="range" min="0" max="100" value="35" aria-label="Âm lượng"></aside>
+    <div class="tone-grid" role="group" aria-label="Select siren preset">
+      <button class="tone selected" type="button" data-index="0" aria-pressed="true">PRESET 01</button>
+      <button class="tone" type="button" data-index="1" aria-pressed="false">PRESET 02</button>
+      <button class="tone" type="button" data-index="2" aria-pressed="false">PRESET 03</button>
+    </div>
+
+    <div class="actions">
+      <button id="sirenBtn" class="siren-button" type="button" aria-pressed="false"><span id="sirenLabel">START SIREN</span></button>
+      <div class="momentary-row">
+        <button id="manualBtn" class="momentary-button" type="button">MANUAL <small>HOLD</small></button>
+        <button id="hornBtn" class="momentary-button horn-button" type="button">HORN <small>HOLD</small></button>
       </div>
-      <footer class="panel-footer"><span><i class="status-dot"></i> LOCAL AUDIO</span><span>CHỈ PHỤC VỤ DEMO</span></footer>
-    </section>
-    <p class="notice">Âm thanh được tổng hợp ngay trên trình duyệt, không phải bản ghi hoặc sản phẩm chính hãng. Vui lòng chỉ sử dụng để trình diễn trong môi trường an toàn; không dùng trên đường công cộng hoặc để giả danh xe ưu tiên.</p>
-    <footer class="page-footer">SIGNALTONE <span>·</span> BẢN DEMO TRÌNH DUYỆT</footer>
+    </div>
+
+    <div class="volume-box">
+      <label for="volume">VOLUME <output id="volumeValue">35%</output></label>
+      <input id="volume" type="range" min="0" max="100" value="35">
+    </div>
+    <p id="displayStatus" class="status" role="status">POWER OFF</p>
   </main>
   <script src="app.js"></script>
 </body>
