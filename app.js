@@ -178,6 +178,7 @@
     let startedAt = 0;
     let releaseTimer;
     let lastPointerAt = 0;
+    let activePointerId = null;
     const setHeld = value => {
       if (!powered || (key === 'manual' ? manualHeld : hornHeld) === value) return;
       if (key === 'manual') manualHeld = value;
@@ -193,6 +194,7 @@
       pressed = false;
       releasePending = false;
       startedAt = 0;
+      activePointerId = null;
     };
     const finish = () => {
       cancel();
@@ -216,22 +218,43 @@
       releaseTimer = setTimeout(finish, Math.max(0, minBurstMs - (Date.now() - startedAt)));
     };
     const press = () => {
-      if (!powered || pressed || releasePending) return;
+      if (!powered || pressed) return false;
+      const continuing = releasePending;
       clearTimeout(releaseTimer);
       pressed = true;
+      releasePending = false;
+      if (continuing) {
+        // Cancel the pending stop and keep the current audio stream continuous.
+        if (startedAt) startedAt = Date.now();
+        return true;
+      }
       startedAt = 0;
       setHeld(true);
+      return true;
     };
     button.addEventListener('pointerdown', event => {
       if (button.disabled) return;
       event.preventDefault();
       lastPointerAt = Date.now();
-      press();
+      if (!press()) return;
+      activePointerId = event.pointerId;
       try { button.setPointerCapture?.(event.pointerId); } catch {}
     });
-    button.addEventListener('pointerup', requestRelease);
-    button.addEventListener('pointercancel', finish);
-    button.addEventListener('lostpointercapture', () => { if (pressed) finish(); });
+    button.addEventListener('pointerup', event => {
+      if (activePointerId !== event.pointerId) return;
+      activePointerId = null;
+      requestRelease();
+    });
+    button.addEventListener('pointercancel', event => {
+      if (activePointerId !== event.pointerId) return;
+      activePointerId = null;
+      finish();
+    });
+    button.addEventListener('lostpointercapture', event => {
+      if (activePointerId !== event.pointerId || !pressed) return;
+      activePointerId = null;
+      finish();
+    });
     button.addEventListener('click', () => {
       if (Date.now() - lastPointerAt < 1200) return;
       press();

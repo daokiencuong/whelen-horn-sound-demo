@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
-test('quick HORN and MANUAL taps play audibly without lowering the preset', async () => {
+test('rapid HORN presses stay continuous and MANUAL taps remain audible', async () => {
   class Element {
     constructor() {
       this.listeners = {};
@@ -83,7 +83,12 @@ test('quick HORN and MANUAL taps play audibly without lowering the preset', asyn
   horn.resolvePlay();
   await Promise.resolve();
   assert.equal(ids.displayStatus.textContent, 'SIREN + HORN PLAYING');
-  await new Promise(resolve => setTimeout(resolve, 260));
+  await new Promise(resolve => setTimeout(resolve, 60));
+  ids.hornBtn.fire('pointerdown');
+  await new Promise(resolve => setTimeout(resolve, 180));
+  assert.equal(horn.paused, false, 'the previous release must not stop a new press');
+  ids.hornBtn.fire('pointerup');
+  await new Promise(resolve => setTimeout(resolve, 80));
   assert.equal(horn.paused, true);
   assert.equal(ids.displayStatus.textContent, 'SIREN PLAYING');
 
